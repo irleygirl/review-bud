@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review bud</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="brand-strip"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4-3-5-7-3-11 1 2 2 3 3 4 1-1 2-2 3-4 2 4 1 8-3 11z"/><path d="M12 14c-2-3-2-6 0-10 2 4 2 7 0 10z"/></svg><span>Review bud</span></div>
+  <header class="topbar">
+    <div class="title-block">
+      <p class="eyebrow-label">Content quality review</p>
+      <label class="visually-hidden" for="project-name">Project name</label>
+      <input id="project-name" class="project-name" type="text" placeholder="Untitled project">
+    </div>
+    <nav class="actions" aria-label="Project">
+      <button type="button" id="btn-new">New</button>
+      <button type="button" id="btn-open">Open</button>
+      <button type="button" id="btn-save">Save</button>
+      <button type="button" id="btn-standards">Customize</button>
+      <button type="button" id="btn-json">Export JSON</button>
+      <button type="button" id="btn-copy" class="primary">Copy for Google Docs</button>
+    </nav>
+    <input type="file" id="file-open" accept=".json,application/json" hidden>
+    <input type="file" id="file-images" accept="image/*" multiple hidden>
+  </header>
+
+  <main class="layout">
+    <aside class="panel screens" aria-label="Screens">
+      <section class="review-summary" id="review-summary" aria-label="Review summary" hidden></section>
+      <h2>Screens</h2>
+      <ol id="screen-list" class="screen-list"></ol>
+      <button type="button" id="btn-add" class="add-screens">+ Add screens</button>
+      <p class="hint">Or drop screenshots anywhere on the page</p>
+    </aside>
+
+    <section class="stage" aria-label="Screen">
+      <div class="toolbar" id="toolbar">
+        <span class="toolbar-label">Outline:</span>
+        <button type="button" class="tool shape-rect active" data-shape="rect" aria-pressed="true" draggable="true" title="Drag onto the screen, or select and draw">Rectangle</button>
+        <button type="button" class="tool shape-ellipse" data-shape="ellipse" aria-pressed="false" draggable="true" title="Drag onto the screen, or select and draw">Ellipse</button>
+        <span class="toolbar-hint">Drag a shape onto the screen or draw one</span>
+      </div>
+      <div class="canvas-wrap" id="canvas-wrap">
+        <div class="review" id="review">
+        <div class="screen-col">
+        <div class="screen-name-field" id="screen-name-field" hidden>
+          <label for="screen-name">Screen name</label>
+          <input id="screen-name" type="text" placeholder="Name this screen">
+        </div>
+        <div class="empty" id="empty-state">
+          <p class="empty-title">Start a review</p>
+          <p>Add screenshots to outline areas and record your assessment. Everything stays in this browser and in files you save.</p>
+          <div class="empty-actions">
+            <button type="button" id="btn-empty-add" class="primary">Add screens</button>
+            <button type="button" id="btn-demo">Try the demo</button>
+          </div>
+        </div>
+        <div class="canvas" id="canvas" hidden>
+          <img id="screen-img" alt="">
+          <svg id="overlay" class="overlay" preserveAspectRatio="none"></svg>
+          <div id="marks" class="marks"></div>
+        </div>
+        </div>
+        </div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <aside class="panel details" aria-label="Selected area">
+      <div id="area-panel"></div>
+    </aside>
+  </main>
+
+  <dialog id="standards-dialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Customize</h2>
+      <p class="muted small">Saved in this browser and inside project files you save, never anywhere else.</p>
+
+      <h3>Standards</h3>
+      <p>Paste your standards, one per line, or import Markdown files. Start a line with a short ID if you have one, such as <code>CL-04 Use plain words</code>. Start a line with <code>#</code> to name a group, such as <code># Clear</code>.</p>
+      <textarea id="standards-text" rows="10" spellcheck="false"></textarea>
+      <div class="dialog-actions">
+        <button type="button" id="btn-standards-import">Import files</button>
+        <button type="button" id="btn-standards-export">Export file</button>
+        <button type="button" id="btn-standards-sample">Use sample list</button>
+      </div>
+      <p class="muted small">Import takes one or more <code>.md</code> or <code>.txt</code> files and replaces the list above. A file without a <code>#</code> heading becomes a group named after the file. Sample list adapted from <a href="https://codelabs.developers.google.com/codelabs/material-communication-guidance" target="_blank" rel="noopener">Material</a>, CC BY 4.0</p>
+      <input type="file" id="file-standards" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple hidden>
+
+      <h3>Area fields</h3>
+      <p>Rename the two text boxes on each area. Notes you already wrote stay. Only the label changes.</p>
+      <div class="field-config">
+        <span class="small muted">Label</span><span class="small muted">Hint inside the box</span>
+        <input type="text" id="field-note-label" aria-label="First box label" maxlength="40">
+        <input type="text" id="field-note-hint" aria-label="First box hint" maxlength="80">
+        <input type="text" id="field-impact-label" aria-label="Second box label" maxlength="40">
+        <input type="text" id="field-impact-hint" aria-label="Second box hint" maxlength="80">
+      </div>
+      <button type="button" id="btn-fields-reset" class="link-button small">Reset to Note and User impact</button>
+
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button value="cancel">Cancel</button>
+        <button value="save" class="primary" id="btn-standards-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="export-dialog" class="wide">
+    <div class="dialog-body">
+      <h2>Copy for Google Docs</h2>
+      <p id="export-status">Grouped by standard. Copy it, then paste into your standards doc.</p>
+      <div class="dialog-actions">
+        <button type="button" id="btn-export-html">Download as HTML</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-export-close">Close</button>
+        <button type="button" class="primary" id="btn-export-copy">Copy</button>
+      </div>
+      <div id="export-preview" class="export-preview"></div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="demo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
