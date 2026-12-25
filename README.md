@@ -1,26 +1,37 @@
 # Review bud
 
-Review bud is a small, private tool for content designers. You outline areas of a screen, assess each one against your standards, and export the results as examples that slot into your content design standards.
-
-It's built on a published content quality system: [Own your metrics: establish a content quality system](https://www.buttonevents.com/blog/own-your-metrics-establish-a-content-quality-system).
+[Review bud](https://irleygirl.github.io/review-bud/) is a tool for content designers. You outline areas of a screen, assess each one against your standards, and export the results. It's built on a content quality system published on Button: [Own your metrics: establish a content quality system](https://www.buttonevents.com/blog/own-your-metrics-establish-a-content-quality-system).
 
 ## Why it exists
 
-Golden examples make standards concrete. When standards include real examples of what good and bad look like, every tool that reads them gets better, from human reviewers to AI quality reviews and writing assistants. Review bud makes those examples quick to capture in a consistent structure.
+Showcase content design expertise with less manual work. Product teams and AI tools need concrete examples to act on CD best practices. **Review bud** makes those examples quick to capture in a consistent structure.
+
+Use the results to:
+- Flag product issues
+- Capture golden examples for your content system
+- Show your thinking in a portfolio
 
 ## How it works
 
-1. **Add screens.** Drop screenshots onto the page or choose files, then give each one a screen name.
-2. **Outline an area.** Drag the Rectangle or Ellipse button onto the screen, or select one and draw. Move an outline by dragging it, and resize it from its corners. Press Delete to remove the selected area.
-3. **Assess the area.** Pick a quality level, write your note and the user impact, and tag one or more standards.
-4. **Check the summary.** The review summary and each screen card update as you go.
+1. **Add screens.** Drop screenshots or choose files. Rename screens if you want to.
+2. **Outline focus areas.** Drag or select a shape. Resize and delete as needed.
+3. **Assess quality.** Pick a quality level, add notes, and tag standards.
+4. **Check summary.** The review summary and each screen card update as you go.
 5. **Export.** "Copy for Google Docs" copies formatted text and annotated screenshots, grouped by standard. "Export JSON" saves structured data for other tools.
 
 ### Quality levels
+Based on user impact:
+- Can people use the product?
+- How easy is it to use the product?
+_Several violations stacked in one area usually make user impact more severe_
 
-From best to worst: world-class, great, good, good enough, below standards, blocker. The level of an area reflects user impact: can people use the product, and how easily? Several violations stacked in one area usually make it more severe.
-
-Areas rated great or world-class are examples. Areas rated good or lower are issues.
+From best to worst: 
+- World-class
+- Great
+- Good
+- Good enough
+- Below standards
+- Blocker
 
 ### Summary tiers
 
