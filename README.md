@@ -23,6 +23,7 @@ Use the results to:
 Based on user impact:
 - Can people use the product?
 - How easy is it to use the product?
+
 _Several violations stacked in one area usually make user impact more severe_
 
 From best to worst: 
