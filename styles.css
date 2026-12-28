@@ -278,3 +278,16 @@ body.reordering, body.reordering * { cursor: grabbing !important; user-select: n
 body.reordering .screen-li:not(.lifted) .grip { opacity: 0; }
 .lifted .screen-item { background: var(--card); }
 .dropline { z-index: 6; }
+
+/* ---------- Tool footer (standard for Shirley's standalone tools) ---------- */
+.tool-foot { --p-int: #d4ebe7; --p-beh: #dcefe3; flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 8px 20px; border-top: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 13px; line-height: 20px; }
+@media (prefers-color-scheme: dark) { .tool-foot { --p-int: #12474b; --p-beh: #134437; } }
+.tool-foot a { color: var(--teal); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.tf-credit, .tf-oss { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 6px; }
+.tf-sep { color: var(--line); }
+.tf-mono { flex: none; display: block; margin-right: 4px; }
+.tf-mono .fP { fill: var(--p-int); } .tf-mono .fQ { fill: var(--p-beh); } .tf-mono .fC { fill: var(--card); }
+.tf-mono .gl { stroke: var(--gold-fill); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.tf-mono .gl2 { fill: none; stroke: var(--gold-fill); stroke-width: .8; stroke-linecap: round; }
+.tf-mono .ml { fill: var(--gold); }
+.tf-ext { width: 9px; height: 9px; margin-left: 3px; fill: none; stroke: currentColor; stroke-width: 1.3; }
