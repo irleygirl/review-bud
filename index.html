@@ -15,12 +15,22 @@
       <input id="project-name" class="project-name" type="text" placeholder="Untitled project">
     </div>
     <nav class="actions" aria-label="Project">
-      <button type="button" id="btn-new">New</button>
-      <button type="button" id="btn-open">Open</button>
-      <button type="button" id="btn-save">Save</button>
+      <div class="menu-wrap">
+        <button type="button" class="menu-btn" id="menu-project-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-project">Project<span class="caret" aria-hidden="true"></span></button>
+        <div class="menu" id="menu-project" role="menu" aria-labelledby="menu-project-btn" hidden>
+          <button type="button" role="menuitem" id="btn-new">New project</button>
+          <button type="button" role="menuitem" id="btn-open">Open project</button>
+          <button type="button" role="menuitem" id="btn-save">Save project<small>Your working file, with screenshots. Open it again to keep working. <kbd>⌘ S</kbd></small></button>
+        </div>
+      </div>
       <button type="button" id="btn-standards">Customize</button>
-      <button type="button" id="btn-json">Export JSON</button>
-      <button type="button" id="btn-copy" class="primary">Copy for Google Docs</button>
+      <div class="menu-wrap">
+        <button type="button" class="menu-btn primary" id="menu-share-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-share">Share<span class="caret" aria-hidden="true"></span></button>
+        <div class="menu" id="menu-share" role="menu" aria-labelledby="menu-share-btn" hidden>
+          <button type="button" role="menuitem" id="btn-copy">Copy for Google Docs<small>Formatted text and screenshots, for people to read</small></button>
+          <button type="button" role="menuitem" id="btn-json">Export data<small>A summary for other tools, without screenshots</small></button>
+        </div>
+      </div>
     </nav>
     <input type="file" id="file-open" accept=".json,application/json" hidden>
     <input type="file" id="file-images" accept="image/*" multiple hidden>
@@ -96,15 +106,17 @@
       <input type="file" id="file-standards" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple hidden>
 
       <h3>Area fields</h3>
-      <p>Rename the two text boxes on each area. Notes you already wrote stay. Only the label changes.</p>
+      <p>Rename the three text boxes on each area. Text you already wrote stays. Only the label changes.</p>
       <div class="field-config">
         <span class="small muted">Label</span><span class="small muted">Hint inside the box</span>
-        <input type="text" id="field-note-label" aria-label="First box label" maxlength="40">
-        <input type="text" id="field-note-hint" aria-label="First box hint" maxlength="80">
-        <input type="text" id="field-impact-label" aria-label="Second box label" maxlength="40">
-        <input type="text" id="field-impact-hint" aria-label="Second box hint" maxlength="80">
+        <input type="text" id="field-issue-label" aria-label="First box label" maxlength="40">
+        <input type="text" id="field-issue-hint" aria-label="First box hint" maxlength="80">
+        <input type="text" id="field-reco-label" aria-label="Second box label" maxlength="40">
+        <input type="text" id="field-reco-hint" aria-label="Second box hint" maxlength="80">
+        <input type="text" id="field-impact-label" aria-label="Third box label" maxlength="40">
+        <input type="text" id="field-impact-hint" aria-label="Third box hint" maxlength="80">
       </div>
-      <button type="button" id="btn-fields-reset" class="link-button small">Reset to Note and User impact</button>
+      <button type="button" id="btn-fields-reset" class="link-button small">Reset to Issue, CD reco and Impact</button>
 
       <div class="dialog-actions">
         <span class="spacer"></span>
