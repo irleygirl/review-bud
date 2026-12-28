@@ -24,8 +24,9 @@
   var STANDARDS_KEY = 'review-bud.standards';
   var FIELDS_KEY = 'review-bud.fields';
   var DEFAULT_FIELDS = {
-    note: { label: 'Note', hint: 'What works or breaks here' },
-    impact: { label: 'User impact', hint: 'Can people use it, and how easily?' }
+    issue: { label: 'Issue', hint: 'What works or breaks here' },
+    reco: { label: 'CD reco', hint: 'The exact new copy' },
+    impact: { label: 'Impact', hint: 'Can people use it, and how easily? Why change it?' }
   };
   var FILE_FORMAT = 'review-bud-project';
 
@@ -112,7 +113,7 @@
   function slug(s) { return String(s || 'review-bud').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'review-bud'; }
 
   function emptyProject() {
-    return { format: FILE_FORMAT, version: 1, name: '', standards: loadSavedStandards(), fields: loadSavedFields(), screens: [] };
+    return { format: FILE_FORMAT, version: 2, name: '', standards: loadSavedStandards(), fields: loadSavedFields(), screens: [] };
   }
   function currentScreen() { return project.screens.find(function (s) { return s.id === currentScreenId; }) || null; }
   function selectedArea() {
@@ -180,6 +181,10 @@
   }
   function normalizeFields(f) {
     f = f || {};
+    // Files from v1.5 and earlier have note + impact. A custom Note title becomes the Issue title;
+    // the old default titles move to the new defaults.
+    if (f.note && !f.issue) f = Object.assign({}, f, { issue: f.note.label === 'Note' ? {} : f.note });
+    if (f.impact && f.impact.label === 'User impact') f = Object.assign({}, f, { impact: { label: '', hint: f.impact.hint === 'Can people use it, and how easily?' ? undefined : f.impact.hint } });
     var out = {};
     Object.keys(DEFAULT_FIELDS).forEach(function (k) {
       var d = DEFAULT_FIELDS[k], v = f[k] || {};
@@ -249,10 +254,22 @@
     p.fields = p.fields ? normalizeFields(p.fields) : loadSavedFields();
     p.screens.forEach(function (s) {
       s.areas = Array.isArray(s.areas) ? s.areas : [];
-      s.areas.forEach(function (a) { a.standardIds = Array.isArray(a.standardIds) ? a.standardIds : []; });
+      s.areas.forEach(normalizeArea);
       renumber(s);
     });
     return p;
+  }
+  // v1.6 split Note into Issue and CD reco. Old notes move into Issue as they are:
+  // splitting them automatically could put text in the wrong field.
+  function normalizeArea(a) {
+    a.standardIds = Array.isArray(a.standardIds) ? a.standardIds : [];
+    if (typeof a.issue !== 'string') a.issue = typeof a.note === 'string' ? a.note : '';
+    delete a.note;
+    a.reco = typeof a.reco === 'string' ? a.reco : '';
+    a.impact = typeof a.impact === 'string' ? a.impact : '';
+    a.removeText = !!a.removeText;
+    a.layoutChange = !!a.layoutChange;
+    return a;
   }
   function setProject(p) {
     project = normalizeProject(p);
@@ -445,6 +462,8 @@
     // HTML elements placed by percentage, so they keep their shape at any size.
     var marks = $('marks');
     marks.textContent = '';
+    var shownW = $('screen-img').clientWidth || 400, shownH = $('screen-img').clientHeight || 800;
+    var spots = placeNumbers(s, 26 / shownW, 26 / shownH, 4 / shownW, 4 / shownH);
     s.areas.forEach(function (a) {
       var lv = level(a.level);
       var color = lv ? lv.color : '#0b6c70';
@@ -465,7 +484,7 @@
 
       var badge = el('span', {
         'class': 'badge' + (selected ? ' selected' : ''), 'data-role': 'move', 'data-area': a.id,
-        style: '--c:' + color + ';left:' + (a.x * 100) + '%;top:' + (a.y * 100) + '%', text: String(a.n)
+        style: '--c:' + color + ';left:' + (spots[a.id].x * 100) + '%;top:' + (spots[a.id].y * 100) + '%', text: String(a.n)
       });
       marks.appendChild(badge);
       if (selected) {
@@ -475,6 +494,94 @@
         });
       }
     });
+  }
+
+  // ---------- Number placement ----------
+  // Each number goes just outside its outline, in the first spot that is clear of other outlines,
+  // other numbers and screen content. "Content" is any pixel that differs from the screen's background
+  // color, read from a small copy of the screenshot.
+
+  var inkCache = {};
+  function inkMap(s) {
+    var c = inkCache[s.id];
+    if (c && c.src === s.image) return c.ready ? c : null;
+    c = inkCache[s.id] = { src: s.image, ready: false };
+    var img = new Image();
+    img.onload = function () {
+      var scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+      var W = Math.max(1, Math.round(img.naturalWidth * scale)), H = Math.max(1, Math.round(img.naturalHeight * scale));
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, W, H);
+      var d = ctx.getImageData(0, 0, W, H).data;
+      // Background = the most common color, in coarse buckets.
+      var counts = {}, best = 0, bg = [255, 255, 255];
+      for (var i = 0; i < d.length; i += 16) {
+        var k = (d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4);
+        counts[k] = (counts[k] || 0) + 1;
+        if (counts[k] > best) { best = counts[k]; bg = [d[i], d[i + 1], d[i + 2]]; }
+      }
+      // Summed-area table of "content" pixels, so any rectangle can be checked at once.
+      var sum = new Uint32Array((W + 1) * (H + 1));
+      for (var y = 0; y < H; y++) {
+        var row = 0;
+        for (var x = 0; x < W; x++) {
+          var o = (y * W + x) * 4;
+          var ink = Math.max(Math.abs(d[o] - bg[0]), Math.abs(d[o + 1] - bg[1]), Math.abs(d[o + 2] - bg[2])) > 36 ? 1 : 0;
+          row += ink;
+          sum[(y + 1) * (W + 1) + x + 1] = sum[y * (W + 1) + x + 1] + row;
+        }
+      }
+      c.W = W; c.H = H; c.sum = sum; c.ready = true;
+      if (currentScreenId === s.id) renderCanvas();
+    };
+    img.src = s.image;
+    return null;
+  }
+  function inkIn(m, b) {
+    var x0 = clamp(Math.floor(b.x * m.W), 0, m.W), x1 = clamp(Math.ceil((b.x + b.w) * m.W), 0, m.W);
+    var y0 = clamp(Math.floor(b.y * m.H), 0, m.H), y1 = clamp(Math.ceil((b.y + b.h) * m.H), 0, m.H);
+    var area = (x1 - x0) * (y1 - y0);
+    if (area <= 0) return 0;
+    var S = m.sum, w = m.W + 1;
+    return (S[y1 * w + x1] - S[y0 * w + x1] - S[y1 * w + x0] + S[y0 * w + x0]) / area;
+  }
+  function overlaps(p, q) { return p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h; }
+  // bw, bh: number size; gx, gy: gap from the outline; all as fractions of the screen.
+  function placeNumbers(s, bw, bh, gx, gy) {
+    var m = inkMap(s);
+    var placed = [], out = {};
+    s.areas.forEach(function (a) {
+      var spots = [
+        { x: a.x + gx * 2.5, y: a.y - bh - gy },              // above, left
+        { x: a.x + a.w - bw - gx * 2.5, y: a.y - bh - gy },   // above, right
+        { x: a.x - bw - gx, y: a.y },                         // left, top
+        { x: a.x + a.w + gx, y: a.y },                        // right, top
+        { x: a.x + gx * 2.5, y: a.y + a.h + gy },             // below, left
+        { x: a.x + a.w - bw - gx * 2.5, y: a.y + a.h + gy },  // below, right
+        { x: a.x - bw - gx, y: a.y + a.h - bh },              // left, bottom
+        { x: a.x + a.w + gx, y: a.y + a.h - bh },             // right, bottom
+        { x: a.x - bw - gx, y: a.y - bh - gy },               // outside top-left corner
+        { x: a.x + a.w + gx, y: a.y - bh - gy },              // outside top-right corner
+        { x: a.x - bw - gx, y: a.y + a.h + gy },              // outside bottom-left corner
+        { x: a.x + a.w + gx, y: a.y + a.h + gy }              // outside bottom-right corner
+      ];
+      // When no spot is clear, the number goes where it covers the least.
+      var best = null;
+      spots.forEach(function (p, i) {
+        var b = { x: p.x, y: p.y, w: bw, h: bh };
+        if (b.x < 0 || b.y < 0 || b.x + bw > 1 || b.y + bh > 1) return;
+        var cost = i * 0.02;
+        s.areas.forEach(function (o) { if (overlaps(b, o)) cost += o === a ? 50 : 20; });
+        placed.forEach(function (q) { if (overlaps(b, q)) cost += 40; });
+        if (m) cost += inkIn(m, b) * 10;
+        if (!best || cost < best.cost) best = { cost: cost, x: b.x, y: b.y };
+      });
+      if (!best) best = { x: clamp(a.x, 0, 1 - bw), y: clamp(a.y - bh, 0, 1 - bh) };
+      var spot = { x: best.x, y: best.y, w: bw, h: bh };
+      placed.push(spot);
+      out[a.id] = spot;
+    });
+    return out;
   }
 
   // Size the screenshot in pixels so it keeps its proportions in every browser.
@@ -529,7 +636,7 @@
       if (selectedAreaId !== areaId) { selectedAreaId = areaId; renderCanvas(); renderPanels(); }
       drag = { mode: role, area: a, start: p, orig: { x: a.x, y: a.y, w: a.w, h: a.h }, moved: false };
     } else {
-      var area = { id: uid('area'), n: s.areas.length + 1, shape: shapeTool, x: p.x, y: p.y, w: 0, h: 0, level: '', standardIds: [], note: '', impact: '' };
+      var area = { id: uid('area'), n: s.areas.length + 1, shape: shapeTool, x: p.x, y: p.y, w: 0, h: 0, level: '', standardIds: [], issue: '', reco: '', impact: '', removeText: false, layoutChange: false };
       drag = { mode: 'draw', area: area, start: p, added: false };
     }
   }
@@ -590,7 +697,7 @@
     var rect = $('overlay').getBoundingClientRect();
     var w = Math.min(0.9, 160 / rect.width), h = Math.min(0.5, (shape === 'ellipse' ? 70 : 56) / rect.height);
     var cx = (clientX - rect.left) / rect.width, cy = (clientY - rect.top) / rect.height;
-    var area = { id: uid('area'), n: s.areas.length + 1, shape: shape, x: clamp(cx - w / 2, 0, 1 - w), y: clamp(cy - h / 2, 0, 1 - h), w: w, h: h, level: '', standardIds: [], note: '', impact: '' };
+    var area = { id: uid('area'), n: s.areas.length + 1, shape: shape, x: clamp(cx - w / 2, 0, 1 - w), y: clamp(cy - h / 2, 0, 1 - h), w: w, h: h, level: '', standardIds: [], issue: '', reco: '', impact: '', removeText: false, layoutChange: false };
     s.areas.push(area);
     selectedAreaId = area.id;
     renderAll();
@@ -646,6 +753,32 @@
     input.value = value || '';
     input.addEventListener('input', function () { onInput(input.value); changed(); });
     return el('div', { 'class': 'field' }, [el('label', { 'for': id, text: label }), input]);
+  }
+
+  // CD reco: the exact new copy, or with Layout or architecture change, a description of the change.
+  // Remove text on its own needs no reco, so the box is set aside but its text is kept in case it's unchecked.
+  function recoField(a, f) {
+    var id = uid('f');
+    var input = el('textarea', { id: id, rows: 2, 'class': 'grow' });
+    input.value = a.reco || '';
+    input.addEventListener('input', function () { a.reco = input.value; changed(); });
+    function sync() {
+      var setAside = a.removeText && !a.layoutChange;
+      input.readOnly = setAside;
+      input.classList.toggle('set-aside', setAside);
+      input.placeholder = a.layoutChange ? 'Describe the change, such as "Move this above the form"' : setAside ? 'Not needed: the old text is removed' : f.hint;
+    }
+    function box(key, label) {
+      var cb = el('input', { type: 'checkbox' });
+      cb.checked = !!a[key];
+      cb.addEventListener('change', function () { a[key] = cb.checked; sync(); changed(); });
+      return el('label', { 'class': 'check' }, [cb, ' ' + label]);
+    }
+    sync();
+    return el('div', { 'class': 'field' }, [
+      el('label', { 'for': id, text: f.label }), input,
+      el('div', { 'class': 'reco-checks' }, [box('removeText', 'Remove text'), box('layoutChange', 'Layout or architecture change')])
+    ]);
   }
 
   function standardsBrowser(a) {
@@ -746,7 +879,8 @@
     levelField.appendChild(levelScale(a.level, function (v) { a.level = v; renderCanvas(); renderPanels(); renderList(); changed(); }, 'Area level'));
     panel.appendChild(levelField);
     var F = project.fields;
-    panel.appendChild(textField(F.note.label, a.note, true, function (v) { a.note = v; }, { 'data-focus': 'true', placeholder: F.note.hint }));
+    panel.appendChild(textField(F.issue.label, a.issue, true, function (v) { a.issue = v; }, { 'data-focus': 'true', placeholder: F.issue.hint }));
+    panel.appendChild(recoField(a, F.reco));
     panel.appendChild(textField(F.impact.label, a.impact, true, function (v) { a.impact = v; }, { placeholder: F.impact.hint }));
     panel.appendChild(standardsBrowser(a));
     panel.appendChild(el('p', { 'class': 'shortcut' }, [el('kbd', { text: '[' }), el('kbd', { text: ']' }), ' switch area · ', el('kbd', { text: 'Delete' }), ' remove · ', el('kbd', { text: 'Esc' }), ' deselect']));
@@ -779,8 +913,7 @@
     $('standards-dialog').showModal();
   }
   function fillFieldInputs(f) {
-    $('field-note-label').value = f.note.label; $('field-note-hint').value = f.note.hint;
-    $('field-impact-label').value = f.impact.label; $('field-impact-hint').value = f.impact.hint;
+    ['issue', 'reco', 'impact'].forEach(function (k) { $('field-' + k + '-label').value = f[k].label; $('field-' + k + '-hint').value = f[k].hint; });
   }
   function importStandardFiles(files) {
     files = Array.prototype.slice.call(files || []).sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
@@ -809,10 +942,9 @@
     });
     project.standards = list;
     saveStandardsLocally(list);
-    project.fields = normalizeFields({
-      note: { label: $('field-note-label').value, hint: $('field-note-hint').value },
-      impact: { label: $('field-impact-label').value, hint: $('field-impact-hint').value }
-    });
+    var fields = {};
+    ['issue', 'reco', 'impact'].forEach(function (k) { fields[k] = { label: $('field-' + k + '-label').value, hint: $('field-' + k + '-hint').value }; });
+    project.fields = normalizeFields(fields);
     try { localStorage.setItem(FIELDS_KEY, JSON.stringify(project.fields)); } catch (e) { /* ignore */ }
     renderPanels();
     changed();
@@ -833,6 +965,8 @@
         ctx.drawImage(img, 0, 0, W, H);
         ctx.strokeStyle = '#c8c5be'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2);
         var unit = Math.max(W, H) / 600;
+        var rr = Math.max(9, 11 * unit);
+        var spots = placeNumbers(s, (2 * rr + 2) / W, (2 * rr + 2) / H, 3 * unit / W, 3 * unit / H);
         s.areas.forEach(function (a) {
           var lv = level(a.level);
           var color = lv ? lv.color : '#0b6c70';
@@ -844,15 +978,16 @@
           else ctx.rect(x, y, w, h);
           ctx.stroke();
           var r = Math.max(9, 11 * unit);
-          var bx = x + r + 6 * unit;
+          var sp = spots[a.id];
+          var bx = (sp.x + sp.w / 2) * W, by = (sp.y + sp.h / 2) * H;
           ctx.beginPath();
-          ctx.arc(bx, y, r, 0, Math.PI * 2);
+          ctx.arc(bx, by, r, 0, Math.PI * 2);
           ctx.fillStyle = '#fff'; ctx.fill();
           ctx.lineWidth = Math.max(2, r * 0.22); ctx.strokeStyle = color; ctx.stroke();
           ctx.fillStyle = '#0d2b2f';
           ctx.font = '800 ' + Math.round(r * 1.1) + 'px Mulish, system-ui, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(String(a.n), bx, y + 1);
+          ctx.fillText(String(a.n), bx, by + 1);
         });
         resolve({ src: c.toDataURL('image/png'), width: W, height: H });
       };
@@ -886,8 +1021,11 @@
           var k = areaKind(a);
           var others = a.standardIds.filter(function (id) { return id !== thisStd; }).map(standardLabel);
           var parts = ['<b>Area ' + a.n + (k === 'example' ? ' (example)' : k === 'issue' ? ' (issue)' : '') + ': ' + esc(alv ? alv.label : 'Level not set') + '.</b>'];
-          if (a.note) parts.push((project.fields.note.label === DEFAULT_FIELDS.note.label ? '' : '<i>' + esc(project.fields.note.label) + ':</i> ') + esc(a.note));
-          if (a.impact) parts.push('<i>' + esc(project.fields.impact.label) + ':</i> ' + esc(a.impact));
+          var FL = project.fields;
+          if (a.issue) parts.push('<i>' + esc(FL.issue.label) + ':</i> ' + esc(a.issue));
+          var reco = recoSummary(a);
+          if (reco) parts.push('<i>' + esc(FL.reco.label) + ':</i> ' + reco);
+          if (a.impact) parts.push('<i>' + esc(FL.impact.label) + ':</i> ' + esc(a.impact));
           if (others.length) parts.push('<i>Also tagged:</i> ' + esc(others.join('; ')));
           out.push('<li>' + parts.join(' ') + '</li>');
         });
@@ -968,6 +1106,16 @@
     toast(ok ? 'Copied. Paste into your Google Doc.' : 'Copy was blocked. Select the preview and copy it by hand.');
   }
 
+  // One line for the CD reco in the Google Docs copy.
+  function recoSummary(a) {
+    var text = (a.removeText && !a.layoutChange) ? '' : (a.reco || '').trim();
+    var kinds = [];
+    if (a.removeText) kinds.push('remove text');
+    if (a.layoutChange) kinds.push('layout or architecture change');
+    if (!text && !kinds.length) return '';
+    return (text ? '<b>' + esc(text) + '</b>' : '') + (kinds.length ? (text ? ' ' : '') + '(' + kinds.join(', ') + ')' : '');
+  }
+
   // ---------- Export: JSON ----------
 
   function buildJson() {
@@ -978,7 +1126,7 @@
       project: project.name || '',
       levels: LEVELS.map(function (l) { return { id: l.id, label: l.label }; }),
       standards: project.standards,
-      fields: { note: project.fields.note.label, userImpact: project.fields.impact.label },
+      fields: { issue: project.fields.issue.label, cdReco: project.fields.reco.label, impact: project.fields.impact.label },
       tiers: TIERS.map(function (t) { return { id: t.id, label: t.label, levels: t.levels }; }),
       summary: { label: (summaryTier(allAreas()) || {}).id || null, counts: tierCounts(allAreas()).reduce(function (o, x) { o[x.tier.id] = x.n; return o; }, {}) },
       screens: project.screens.map(function (s) {
@@ -996,8 +1144,9 @@
               box: { x: +a.x.toFixed(4), y: +a.y.toFixed(4), w: +a.w.toFixed(4), h: +a.h.toFixed(4) },
               level: a.level || null,
               standards: a.standardIds.map(function (id) { var st = standardById(id); return st ? { id: st.id, code: st.code, name: st.name } : { id: id }; }),
-              note: a.note,
-              userImpact: a.impact
+              issue: a.issue,
+              cdReco: { text: a.reco, removeText: a.removeText, layoutChange: a.layoutChange },
+              impact: a.impact
             };
           })
         };
@@ -1005,9 +1154,48 @@
     };
   }
 
+  // ---------- Header menus ----------
+
+  function setupMenus() {
+    var menus = Array.prototype.slice.call(document.querySelectorAll('.menu'));
+    function items(m) { return Array.prototype.slice.call(m.querySelectorAll('[role="menuitem"]')); }
+    function close(m, focusButton) {
+      if (m.hidden) return;
+      m.hidden = true;
+      var b = $(m.getAttribute('aria-labelledby'));
+      b.setAttribute('aria-expanded', 'false');
+      if (focusButton) b.focus();
+    }
+    function closeAll() { menus.forEach(function (m) { close(m); }); }
+    menus.forEach(function (m) {
+      var btn = $(m.getAttribute('aria-labelledby'));
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = m.hidden;
+        closeAll();
+        if (open) { m.hidden = false; btn.setAttribute('aria-expanded', 'true'); items(m)[0].focus(); }
+      });
+      // Choosing an item closes the menu; the item's own click handler does the work.
+      items(m).forEach(function (it) { it.addEventListener('click', function () { close(m); }); });
+      m.addEventListener('keydown', function (e) {
+        var list = items(m), i = list.indexOf(document.activeElement);
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(m, true); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length].focus(); }
+        else if (e.key === 'Tab') close(m);
+      });
+    });
+    document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.menu-wrap')) closeAll(); }, true);
+    // Save project is one step away in the menu, so it also has a shortcut.
+    document.addEventListener('keydown', function (e) {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 's' || e.key === 'S')) { e.preventDefault(); $('btn-save').click(); }
+    });
+  }
+
   // ---------- Wiring ----------
 
   function init() {
+    setupMenus();
     $('btn-new').addEventListener('click', function () {
       if (project.screens.length && !confirm('Start a new project? Save first if you want to keep this one. Your standards list stays.')) return;
       project = emptyProject();
